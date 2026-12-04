@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Hands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE   playful stage tool: you sing, it listens to your hands
+IDEA    a small club stage: dark room, you in the spotlight, the chord on the marquee
+PICTURE the live webcam, huge, with your hand skeleton and the chord in giant letters
+COLOUR  stage black #131114, warm white ink, coral spotlight #ff6a3d, soft peach for hands
+TYPE    Archivo extra-wide black for chords, Inter for everything else
+LAYOUT  stage fills the screen, mixer column on the right; stacks below 900px
+*/
+:root{--bg:#131114;--panel:#1d1a1f;--line:#332e36;--ink:#f3eee7;--mut:#a59fa8;--acc:#ff6a3d;--acc2:#ffc9b5;--ok:#7fd6a4;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:#57505b}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d08;font-weight:600}
+button.rec{background:#2a1714;border-color:#6b2a20}
+button.rec.on{background:#e23b2a;border-color:#e23b2a;color:#fff}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text]{background:#141115;border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:10px max(2vw,14px);border-bottom:1px solid var(--line)}
+.logo{font:800 22px/1 Archivo,sans-serif;font-stretch:125%;letter-spacing:-.01em}
+.logo span{color:var(--acc)}
+nav{display:flex;gap:6px}
+nav a{color:var(--mut);text-decoration:none;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+nav a.on{color:var(--ink);background:var(--panel)}
+.view{display:none;padding:14px max(2vw,14px) 40px;gap:16px}
+.view.on{display:grid}
+#play{grid-template-columns:minmax(0,1fr) 330px}
+#signals{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:900px){#play,#signals{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:#000;border-radius:16px;overflow:hidden;height:calc(100vh - 210px);min-height:340px}
+#signals .stage{height:auto;aspect-ratio:4/3;min-height:0}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage video{transform:scaleX(-1)}
+.marquee{position:absolute;left:18px;top:8px;pointer-events:none;text-shadow:0 4px 30px rgba(0,0,0,.7)}
+.chord{font:900 clamp(72px,13vw,210px)/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;transition:color .15s}
+.chord.idle{color:rgba(243,238,231,.35)}
+.sig{font-size:18px;color:var(--acc2);margin-top:4px}
+#signals .chord{font-size:clamp(48px,7vw,96px)}
+.pill{position:absolute;left:14px;bottom:14px;background:rgba(19,17,20,.8);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}
+.pill.err{border-color:#e23b2a;color:#ffb3a8}
+.recdot{position:absolute;right:16px;top:16px;background:#e23b2a;color:#fff;border-radius:99px;padding:6px 14px;font-weight:600;display:none}
+.recdot.on{display:block;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.recdot.on{animation:none}}
+.start{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 50% 40%,#3a2219 0,#131114 65%);padding:20px}
+.start h1{font:900 clamp(36px,6vw,64px)/1.05 Archivo,sans-serif;font-stretch:118%;margin:0 0 10px;text-wrap:balance}
+.start p{color:var(--mut);max-width:46ch;margin:0 auto 22px}
+.start button{font-size:18px;padding:14px 28px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;color:var(--mut);background:var(--panel)}
+.chip b{color:var(--ink);font:800 18px Archivo,sans-serif;margin-left:6px}
+.chip.on{border-color:var(--acc);color:var(--ink);background:#33201a}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.panel h2{font:800 20px/1.1 Archivo,sans-serif;font-stretch:110%;margin:0}
+.panel h3{font-size:14px;color:var(--mut);font-weight:500;margin:0 0 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.small{font-size:13px;color:var(--mut)}
+label.sw{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+label.sw input{width:20px;height:20px;accent-color:var(--acc)}
+.takes{display:flex;flex-direction:column;gap:10px}
+.take{border-top:1px solid var(--line);padding-top:10px}
+.take audio{width:100%;height:40px;margin:6px 0}
+.take a{color:var(--acc2)}
+.sl{display:flex;flex-direction:column;gap:10px}
+.sigrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px;background:#18151a}
+.sigrow.on{border-color:var(--acc)}
+.sigrow canvas,.sigrow .ic{width:64px;height:64px;border-radius:10px;background:#0e0c0f}
+.sigrow .ic{display:grid;place-items:center;font:800 13px/1.1 Archivo,sans-serif;text-align:center;color:var(--acc2);padding:4px}
+.cp{display:flex;gap:8px;flex-wrap:wrap}
+.cp select{flex:1 1 90px}
+.kb{position:relative;height:84px;margin-top:8px;user-select:none;width:100%}
+.kb div{position:absolute;top:0;border:1px solid #444;border-radius:0 0 5px 5px;cursor:pointer}
+.kb .w{background:#eee;height:84px;z-index:1}
+.kb .b{background:#222;height:52px;z-index:2}
+.kb .w.sel{background:var(--acc)}.kb .b.sel{background:#c44a26}
+.prog{height:8px;background:#0e0c0f;border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
+.count{position:absolute;inset:0;display:none;place-items:center;font:900 160px Archivo,sans-serif;color:var(--acc);text-shadow:0 6px 40px #000;pointer-events:none}
+.count.on{display:grid}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a252d;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:9}
+.toast.on{display:flex}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Chord<span>Hands</span></div>
+  <nav><a href="#play" id="nPlay">Play</a><a href="#signals" id="nSig">My signals</a></nav>
+  <span class="small" id="hdrInfo">Hold up a hand signal to play a chord. Sing along.</span>
+</header>
+
+<main>
+<section class="view" id="play">
+  <div>
+    <div id="slotPlay">
+      <div class="stage" id="stage">
+        <video id="vid" playsinline muted></video>
+        <canvas id="cv"></canvas>
+        <div class="marquee"><div class="chord idle" id="chordBig">—</div><div class="sig" id="sigName">No hand signal</div></div>
+        <div class="pill" id="status">Waiting to start</div>
+        <div class="recdot" id="recDot">REC 0:00</div>
+        <div class="count" id="count">3</div>
+        <div class="start" id="startCard">
+          <div>
+            <h1>Sing. Show a hand. Hear the chord.</h1>
+            <p>Your camera reads hand signals and plays chords while you sing. 1 to 4 fingers play C, G, Am and F; an open hand plays Em, a thumbs-up plays Dm, a fist goes quiet.</p>
+            <button class="pri" id="startBtn">Start camera and sound</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <aside class="panel">
+    <h2>Mixer</h2>
+    <div>
+      <h3>Instrument</h3>
+      <select id="inst" style="width:100%"></select>
+      <div class="small" id="instStat"></div>
+    </div>
+    <div><h3>Instrument volume</h3><input type="range" id="instVol" min="-40" max="6" step="1"></div>
+    <div>
+      <h3>Your voice</h3>
+      <button id="micBtn" style="width:100%">Turn on microphone</button>
+      <input type="range" id="voiceVol" min="-40" max="12" step="1" style="margin-top:10px">
+      <label class="sw"><input type="checkbox" id="monitor"> Hear my voice in the speakers</label>
+      <div class="small">Use headphones when this is on, or the speakers will feed back.</div>
+    </div>
+    <div>
+      <h3>Record a take (your voice + chords)</h3>
+      <button class="rec" id="recBtn" style="width:100%" disabled>Record</button>
+      <div class="small" id="recHint">Start the camera and sound first. Turn on the mic to include your singing.</div>
+    </div>
+    <div class="takes" id="takes"></div>
+  </aside>
+</section>
+
+<section class="view" id="signals">
+  <div>
+    <div id="slotSig"></div>
+    <div class="panel" style="margin-top:14px">
+      <h2>Record a new signal</h2>
+      <div class="small">Hold your hand pose up to the camera, press Record, and keep it there for two seconds. Turn and move your hand a little while it records so it learns the pose from a few angles.</div>
+      <div><h3>Name</h3><input type="text" id="newName" placeholder="Peace sign" style="width:100%" maxlength="30"></div>
+      <div><h3>Chord it plays</h3><div id="newChord"></div></div>
+      <button class="pri" id="recSig">Record pose</button>
+      <div class="prog"><i id="progBar"></i></div>
+      <div class="small" id="recSigStat">Show one hand to the camera.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Your signals</h2>
+    <div class="small">Change a chord, rename, or delete any signal. Your recorded poses are checked first, then the built-in finger shapes. Everything is saved in this browser.</div>
+    <div class="sl" id="sigList"></div>
+    <div>
+      <h3>Match strictness</h3>
+      <input type="range" id="strict" min="0.2" max="0.8" step="0.02">
+      <div class="small">Left: only very close poses count. Right: looser matching.</div>
+    </div>
+    <div class="row">
+      <button id="resetStart">Restore starter signals</button>
+      <button id="expBtn">Save backup file</button>
+      <button id="impBtn">Load backup file</button>
+      <input type="file" id="impFile" accept=".json,application/json" class="hide">
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const TYPES = [['','major',[0,4,7]],['m','minor',[0,3,7]],['7','7',[0,4,7,10]],['maj7','maj7',[0,4,7,11]],['m7','m7',[0,3,7,10]],
+  ['sus2','sus2',[0,2,7]],['sus4','sus4',[0,5,7]],['6','6',[0,4,7,9]],['add9','add9',[0,4,7,14]],['dim','dim',[0,3,6]],['aug','aug',[0,4,8]]];
+const POSES = {fist:'Fist',1:'1 finger',2:'2 fingers',3:'3 fingers',4:'4 fingers',5:'Open hand',thumb:'Thumbs up'};
+const STARTERS = () => [
+  ['1',{root:0,type:''}],['2',{root:7,type:''}],['3',{root:9,type:'m'}],['4',{root:5,type:''}],
+  ['5',{root:4,type:'m'}],['thumb',{root:2,type:'m'}],['fist',{silence:true}]
+].map(([p,c]) => ({id:'b'+p, kind:'builtin', pose:p, name:POSES[p], chord:c}));
+
+/* ---------- saved state ---------- */
+const KEY = 'chordhands.v1';
+let S = {signals:STARTERS(), instrument:'piano', instVol:-6, voiceVol:0, monitor:false, strict:0.42};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.signals)) S = {...S, ...s}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+/* ---------- chords ---------- */
+const chordName = c => !c || c.silence ? '—' : c.custom ? (c.name || 'Custom') : NN[c.root] + c.type;
+function voicing(c) {
+  if (!c || c.silence) return [];
+  if (c.custom) return [...c.notes].sort((a,b)=>a-b);
+  const t = TYPES.find(x => x[0] === c.type) || TYPES[0];
+  const base = c.root >= 6 ? 36 + c.root : 48 + c.root;       // bass note F#2..F3
+  return [base, ...t[2].map(i => base + 12 + i)];
+}
+
+/* ---------- audio ---------- */
+const SB = 'https://nbrosowsky.github.io/tonejs-instruments/samples/';
+const nb = (dir, list) => ({baseUrl: SB + dir + '/', urls: Object.fromEntries(list.map(n => [n.replace('s','#'), n + '.mp3']))});
+const INSTR = [
+  {id:'piano', name:'Grand piano', sampler:{baseUrl:'https://tonejs.github.io/audio/salamander/', urls:Object.fromEntries(['A1','C2','Ds2','Fs2','A2','C3','Ds3','Fs3','A3','C4','Ds4','Fs4','A4','C5','Ds5','Fs5','A5','C6'].map(n=>[n.replace('s','#'),n+'.mp3']))}, release:1.2, strum:0.004, vol:-2},
+  {id:'guitar', name:'Acoustic guitar', sampler:nb('guitar-acoustic',['E2','A2','E3','A3','E4','A4']), release:1.0, strum:0.03, vol:0},
+  {id:'nylon', name:'Nylon guitar', sampler:nb('guitar-nylon',['E2','A2','E3','A3','E4','A4']), release:1.0, strum:0.035, vol:0},
+  {id:'eguitar', name:'Electric guitar', sampler:nb('guitar-electric',['E2','A2','C3','A3','C4','A4']), release:0.8, strum:0.025, vol:-4},
+  {id:'harp', name:'Harp', sampler:nb('harp',['A2','C3','E3','A4','C5','E5']), release:2, strum:0.07, vol:0},
+  {id:'strings', name:'Strings (cello)', sampler:nb('cello',['E2','A2','E3','A3','E4','A4']), release:1.4, attack:0.25, strum:0, vol:-4},
+  {id:'organ', name:'Organ', synth:'organ'},
+  {id:'epiano', name:'Electric piano', synth:'epiano'},
+  {id:'pad', name:'Synth pad', synth:'pad'},
+  {id:'lead', name:'Bright synth', synth:'lead'},
+];
+function makeSynth(kind) {
+  if (kind === 'organ') return new Tone.PolySynth(Tone.Synth, {volume:-14, oscillator:{type:'custom', partials:[1,.7,.5,0,.35,0,.2,.15]}, envelope:{attack:.02, decay:.1, sustain:.9, release:.2}});
+  if (kind === 'epiano') return new Tone.PolySynth(Tone.FMSynth, {volume:-10, harmonicity:3.01, modulationIndex:12, envelope:{attack:.005, decay:1.6, sustain:.3, release:1.2}, modulation:{type:'square'}, modulationEnvelope:{attack:.002, decay:.3, sustain:0, release:.2}});
+  if (kind === 'lead') return new Tone.PolySynth(Tone.Synth, {volume:-16, oscillator:{type:'fatsquare', count:2, spread:20}, envelope:{attack:.01, decay:.2, sustain:.6, release:.4}});
+  return new Tone.PolySynth(Tone.Synth, {volume:-16, oscillator:{type:'fatsawtooth', count:3, spread:30}, envelope:{attack:.5, decay:.3, sustain:.85, release:1.6}});
+}
+let fx, instVolNode, recDest, voiceGain, monitorGain, micStream, inst = null, instDef = null, held = [], current = null, loadTok = 0;
+function setupAudio() {
+  fx = new Tone.Reverb({decay:2.6, wet:.22});
+  instVolNode = new Tone.Volume(S.instVol);
+  fx.connect(instVolNode); instVolNode.toDestination();
+  recDest = new Tone.Gain(1);                        // everything that goes into a take
+  instVolNode.connect(recDest);
+  const code = `registerProcessor('tap', class extends AudioWorkletProcessor { process(i) { const c = i[0]; const z = new Float32Array(128); this.port.postMessage(c && c.length ? [c[0].slice(), (c[1] || c[0]).slice()] : [z, z]); return true; } });`;
+  Tone.getContext().addAudioWorkletModule(URL.createObjectURL(new Blob([code], {type:'text/javascript'})), 'tap').then(() => {
+    const tap = Tone.getContext().createAudioWorkletNode('tap', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[2], channelCount:2, channelCountMode:'explicit'});
+    tap.port.onmessage = e => { if (recording) pcm.push(e.data); };
+    Tone.connect(recDest, tap); Tone.connect(tap, new Tone.Gain(0).toDestination());
+  }).catch(e => { console.error(e); $('recHint').textContent = 'Recording is not supported in this browser.'; });
+  voiceGain = new Tone.Volume(S.voiceVol);
+  monitorGain = new Tone.Gain(S.monitor ? 1 : 0).toDestination();
+  voiceGain.connect(monitorGain); voiceGain.connect(recDest);
+}
+async function loadInstrument(id) {
+  const def = INSTR.find(i => i.id === id) || INSTR[0];
+  const tok = ++loadTok;
+  $('instStat').textContent = 'Loading ' + def.name + '…';
+  let node;
+  if (def.synth) node = makeSynth(def.synth);
+  else {
+    try {
+      node = await new Promise((res, rej) => {
+        const timer = setTimeout(() => rej(new Error('timeout')), 20000);
+        const s = new Tone.Sampler({...def.sampler, release:def.release, attack:def.attack || 0, volume:def.vol,
+          onload:() => { clearTimeout(timer); res(s); }, onerror:e => { clearTimeout(timer); rej(e); }});
+      });
+    } catch (e) {
+      node = makeSynth(def.id === 'strings' ? 'pad' : 'epiano');
+      if (tok === loadTok) $('instStat').textContent = 'Could not download the ' + def.name + ' samples, using a synth instead.';
+    }
+  }
+  if (tok !== loadTok) { node.dispose(); return; }
+  releaseChord();
+  const old = inst; inst = node; instDef = def;
+  inst.connect(fx);
+  if (old) setTimeout(() => old.dispose(), 2500);
+  if (!$('instStat').textContent.startsWith('Could')) $('instStat').textContent = '';
+  if (current) attackChord(current.chord);
+}
+function attackChord(chord) {
+  releaseChord();
+  if (!inst || !chord || chord.silence) return;
+  const notes = voicing(chord).map(m => Tone.Frequency(m, 'midi').toNote());
+  const t = Tone.now(), gap = instDef?.strum || 0;
+  notes.forEach((n, i) => inst.triggerAttack(n, t + i * gap, i ? .7 : .85));
+  held = notes;
+}
+function releaseChord() { if (inst && held.length) inst.triggerRelease(held, Tone.now()); held = []; }
+async function previewChord(chord) {
+  if (!inst) return;
+  attackChord(chord); setTimeout(() => { if (!current || current.chord !== chord) releaseChord(); else attackChord(current.chord); }, 900);
+}
+
+/* ---------- camera + hand tracking ---------- */
+const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d');
+let landmarker = null, lastT = -1;
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280}, height:{ideal:720}, facingMode:'user'}, audio:false});
+  vid.srcObject = stream; await vid.play();
+}
+async function initTracker() {
+  status('Loading hand tracking…');
+  const {FilesetResolver, HandLandmarker} = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opts = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate:d}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:.6, minTrackingConfidence:.5});
+  try { landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')); }
+  catch { landmarker = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+  status('Show a hand signal');
+  requestAnimationFrame(loop);
+}
+const aspect = () => (vid.videoWidth || 4) / (vid.videoHeight || 3);
+function fingers(lm) {
+  const a = aspect(), d = (i, j) => Math.hypot((lm[i].x - lm[j].x) * a, lm[i].y - lm[j].y, (lm[i].z - lm[j].z) * a);
+  const ext = [[8,6],[12,10],[16,14],[20,18]].map(([t,p]) => d(t,0) > d(p,0) * 1.12);
+  const thumb = d(4,5) > d(0,9) * 0.55 && d(4,9) > d(3,9);
+  const n = ext.filter(Boolean).length;
+  return n === 4 && thumb ? '5' : n === 0 ? (thumb ? 'thumb' : 'fist') : String(n);
+}
+function feats(lm, hand) {
+  const a = aspect(), w = lm[0], f = hand === 'Left' ? -1 : 1;
+  const s = Math.hypot((lm[9].x - w.x) * a, lm[9].y - w.y) || 1e-3, out = [];
+  for (let i = 1; i < 21; i++) out.push(+(f * (lm[i].x - w.x) * a / s).toFixed(3), +((lm[i].y - w.y) / s).toFixed(3), +((lm[i].z - w.z) * a / s * .5).toFixed(3));
+  return out;
+}
+function dist(p, q) { let t = 0; for (let i = 0; i < 60; i += 3) t += Math.hypot(p[i] - q[i], p[i+1] - q[i+1], p[i+2] - q[i+2]); return t / 20; }
+function classify(lm, hand) {
+  const f = feats(lm, hand);
+  let best = null, bd = Infinity;
+  for (const s of S.signals) if (s.kind === 'custom') for (const q of s.samples) { const d = dist(f, q); if (d < bd) { bd = d; best = s; } }
+  if (best && bd < S.strict) return {sig:best, d:bd, f};
+  const pose = fingers(lm);
+  return {sig:S.signals.find(s => s.kind === 'builtin' && s.pose === pose) || null, pose, d:bd, f};
+}
+
+let pendId, pendN = 0, activeId = null, lastHand = null, capture = null;
+function loop() {
+  requestAnimationFrame(loop);
+  if (!landmarker || vid.readyState < 2 || vid.currentTime === lastT) return;
+  lastT = vid.currentTime;
+  let res; try { res = landmarker.detectForVideo(vid, performance.now()); } catch { return; }
+  if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  let pick = null; lastHand = null;
+  res.landmarks.forEach((lm, i) => {
+    const hand = res.handednesses?.[i]?.[0]?.categoryName || 'Right';
+    const m = classify(lm, hand);
+    if (!lastHand) lastHand = m;
+    if (!pick && m.sig) pick = m;
+    drawHand(lm, m);
+  });
+  if (capture && lastHand) capture.push(lastHand.f);
+  const id = pick ? pick.sig.id : null;
+  if (id === pendId) pendN++; else { pendId = id; pendN = 1; }
+  if (id !== activeId && pendN >= (id ? 3 : 7)) setActive(id);
+  if (!res.landmarks.length) status('No hand in view'); else status(pick ? 'Seeing: ' + pick.sig.name : 'Hand seen, signal not recognised');
+}
+function drawHand(lm, m) {
+  const W = cv.width, H = cv.height, P = p => [(1 - p.x) * W, p.y * H], on = !!m.sig;
+  ctx.lineWidth = Math.max(3, W / 260); ctx.strokeStyle = on ? '#ff6a3d' : 'rgba(255,255,255,.55)';
+  ctx.beginPath(); for (const [a, b] of BONES) { const [x1, y1] = P(lm[a]), [x2, y2] = P(lm[b]); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
+  ctx.fillStyle = on ? '#ffc9b5' : '#fff';
+  for (const p of lm) { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, Math.max(3, W / 220), 0, 7); ctx.fill(); }
+  const [x, y] = P(lm[0]), fs = Math.max(16, W / 40);
+  const label = on ? m.sig.name + '  →  ' + chordName(m.sig.chord) : '?';
+  ctx.font = `700 ${fs}px Inter, sans-serif`; ctx.textAlign = 'center';
+  const tw = ctx.measureText(label).width + fs;
+  ctx.fillStyle = 'rgba(19,17,20,.85)'; ctx.fillRect(x - tw / 2, y + fs * .6, tw, fs * 1.6);
+  ctx.fillStyle = on ? '#ffc9b5' : '#fff'; ctx.fillText(label, x, y + fs * 1.85);
+}
+function setActive(id) {
+  activeId = id;
+  const s = S.signals.find(x => x.id === id) || null;
+  current = s;
+  const name = s ? chordName(s.chord) : '—';
+  document.querySelectorAll('.chord').forEach(e => { e.textContent = name; e.classList.toggle('idle', !s || !!s.chord.silence); });
+  document.querySelectorAll('.sig').forEach(e => e.textContent = s ? s.name : 'No hand signal');
+  document.querySelectorAll('[data-sid]').forEach(e => e.classList.toggle('on', e.dataset.sid === id));
+  attackChord(s?.chord);
+  if (recording) chordLog.push(name);
+}
+function status(t, err) { const p = $('status'); if (p.textContent !== t) p.textContent = t; p.classList.toggle('err', !!err); }
+
+/* ---------- start ---------- */
+let started = false;
+$('startBtn').onclick = async () => {
+  $('startBtn').disabled = true; $('startBtn').textContent = 'Starting…';
+  try {
+    await Tone.start(); setupAudio();
+    loadInstrument(S.instrument);
+    status('Asking for the camera…');
+    await startCamera();
+    $('startCard').classList.add('hide'); started = true;
+    $('recBtn').disabled = false; $('recHint').textContent = micStream ? 'Records your voice and the chords into one WAV file.' : 'Turn on the mic to include your singing. Without it, only the chords are recorded.';
+    await initTracker();
+  } catch (e) {
+    console.error(e);
+    $('startCard').classList.add('hide');
+    status(e.name === 'NotAllowedError' ? 'Camera blocked. Allow camera access in the address bar, then reload.' : 'Could not start: ' + (e.message || e), true);
+  }
+};
+
+/* ---------- mixer ---------- */
+$('inst').innerHTML = INSTR.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+$('inst').value = S.instrument;
+$('inst').onchange = e => { S.instrument = e.target.value; save(); if (started) loadInstrument(S.instrument); };
+$('instVol').value = S.instVol;
+$('instVol').oninput = e => { S.instVol = +e.target.value; if (instVolNode) instVolNode.volume.rampTo(S.instVol, .05); save(); };
+$('voiceVol').value = S.voiceVol;
+$('voiceVol').oninput = e => { S.voiceVol = +e.target.value; if (voiceGain) voiceGain.volume.rampTo(S.voiceVol, .05); save(); };
+$('monitor').checked = S.monitor;
+$('monitor').onchange = e => { S.monitor = e.target.checked; if (monitorGain) monitorGain.gain.rampTo(S.monitor ? 1 : 0, .05); save(); };
+$('micBtn').onclick = async () => {
+  if (!started) { $('recHint').textContent = 'Press "Start camera and sound" first.'; return; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; $('micBtn').textContent = 'Turn on microphone'; return; }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:false, autoGainControl:false}});
+    const src = Tone.getContext().createMediaStreamSource(micStream);
+    Tone.connect(src, voiceGain);
+    $('micBtn').textContent = 'Microphone on (tap to turn off)';
+    $('recHint').textContent = 'Records your voice and the chords into one WAV file.';
+  } catch (e) { $('recHint').textContent = 'Microphone blocked. Allow it in the address bar and try again.'; }
+};
+
+/* ---------- recording ---------- */
+let pcm = [], recording = false, recStart = 0, chordLog = [], recTimer, takeN = 0;
+$('recBtn').onclick = () => recording ? finishRec() : startRec();
+function startRec() {
+  pcm = []; chordLog = [current ? chordName(current.chord) : '—'];
+  recording = true; recStart = performance.now();
+  $('recBtn').textContent = 'Stop recording'; $('recBtn').classList.add('on'); $('recDot').classList.add('on');
+  recTimer = setInterval(() => { $('recDot').textContent = 'REC ' + fmt((performance.now() - recStart) / 1000); }, 250);
+}
+const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+async function finishRec() {
+  recording = false; clearInterval(recTimer);
+  $('recBtn').textContent = 'Record'; $('recBtn').classList.remove('on'); $('recDot').classList.remove('on');
+  const secs = (performance.now() - recStart) / 1000, ext = 'wav';
+  const out = wav(pcm, Tone.getContext().sampleRate); pcm = [];
+  const url = URL.createObjectURL(out), n = ++takeN, d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+  const seq = chordLog.filter((c, i) => c !== chordLog[i - 1] && c !== '—').join(' → ') || 'no chords';
+  const el = document.createElement('div'); el.className = 'take';
+  el.innerHTML = `<div class="row"><b></b><a download></a></div><audio controls></audio><div class="small"></div>`;
+  el.querySelector('b').textContent = `Take ${n} · ${fmt(secs)}`;
+  const a = el.querySelector('a'); a.href = url; a.download = `chordhands-${stamp}-take${n}.${ext}`; a.textContent = 'Download ' + ext.toUpperCase();
+  el.querySelector('audio').src = url;
+  el.querySelector('.small').textContent = 'Chords: ' + seq;
+  $('takes').prepend(el);
+}
+function wav(blocks, sr) {
+  const ch = 2, len = blocks.reduce((n, b) => n + b[0].length, 0), ab = new ArrayBuffer(44 + len * ch * 2), v = new DataView(ab);
+  const ws = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  ws(0,'RIFF'); v.setUint32(4, 36 + len * ch * 2, true); ws(8,'WAVE'); ws(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,ch,true); v.setUint32(24,sr,true); v.setUint32(28,sr*ch*2,true); v.setUint16(32,ch*2,true); v.setUint16(34,16,true); ws(36,'data'); v.setUint32(40,len*ch*2,true);
+  let o = 44; for (const b of blocks) for (let i = 0; i < b[0].length; i++) for (let c = 0; c < ch; c++) { const s = Math.max(-1, Math.min(1, b[c][i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); o += 2; }
+  return new Blob([ab], {type:'audio/wav'});
+}
+
+/* ---------- chord picker ---------- */
+function chordPicker(chord, onChange) {
+  const box = document.createElement('div');
+  const c = JSON.parse(JSON.stringify(chord || {root:0, type:''}));
+  const mode = () => c.silence ? 'silence' : c.custom ? 'custom' : c.type;
+  box.innerHTML = `<div class="cp"><select aria-label="Root note">${NN.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select>
+    <select aria-label="Chord type">${TYPES.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}<option value="custom">Custom notes…</option><option value="silence">Silence</option></select>
+    <button type="button">Hear it</button></div>
+    <div class="cust hide"><input type="text" maxlength="12" placeholder="Chord name" style="width:100%;margin-top:8px" aria-label="Custom chord name"><div class="kb"></div><div class="small">Tap keys to build your chord (C3 to B4).</div></div>`;
+  const [rs, ts] = box.querySelectorAll('select'), cust = box.querySelector('.cust'), nm = cust.querySelector('input'), kb = cust.querySelector('.kb');
+  rs.value = c.root ?? 0; ts.value = mode();
+  const whites = [0,2,4,5,7,9,11];
+  for (let m = 48; m < 72; m++) {
+    const pc = m % 12, oct = Math.floor((m - 48) / 12), wi = whites.indexOf(pc), k = document.createElement('div');
+    if (wi >= 0) { k.className = 'w'; k.style.left = ((oct * 7 + wi) / 14 * 100) + '%'; k.style.width = (100 / 14) + '%'; }
+    else { k.className = 'b'; k.style.left = ((oct * 7 + whites.indexOf(pc - 1) + .68) / 14 * 100) + '%'; k.style.width = (100 / 14 * .64) + '%'; }
+    k.dataset.m = m; k.title = NN[pc] + (oct + 3); kb.appendChild(k);
+  }
+  const paint = () => {
+    rs.disabled = c.custom || c.silence; cust.classList.toggle('hide', !c.custom);
+    if (c.custom) { nm.value = c.name || ''; kb.querySelectorAll('div').forEach(k => k.classList.toggle('sel', c.notes.includes(+k.dataset.m))); }
+  };
+  const emit = () => { paint(); onChange(JSON.parse(JSON.stringify(c))); };
+  rs.onchange = () => { c.root = +rs.value; emit(); };
+  ts.onchange = () => {
+    const v = ts.value; delete c.silence; delete c.custom;
+    if (v === 'silence') c.silence = true;
+    else if (v === 'custom') { const prev = voicing({root:c.root ?? 0, type:c.type ?? ''}).slice(1).map(m => m >= 72 ? m - 12 : m); Object.assign(c, {custom:true, notes:c.notes || prev, name:c.name || NN[c.root ?? 0] + (c.type ?? '') + '*'}); }
+    else { c.type = v; c.root = +rs.value; delete c.notes; delete c.name; }
+    emit();
+  };
+  nm.oninput = () => { c.name = nm.value.trim() || 'Custom'; onChange(JSON.parse(JSON.stringify(c))); };
+  kb.onclick = e => { const m = +e.target.dataset.m; if (!m) return; c.notes = c.notes.includes(m) ? c.notes.filter(x => x !== m) : [...c.notes, m]; emit(); };
+  box.querySelector('button').onclick = () => started ? previewChord(c) : null;
+  paint();
+  return box;
+}
+
+/* ---------- signals page ---------- */
+let newChord = {root:0, type:''};
+$('newChord').appendChild(chordPicker(newChord, c => newChord = c));
+$('strict').value = S.strict;
+$('strict').oninput = e => { S.strict = +e.target.value; save(); };
+function drawPose(canvas, sample) {
+  const g = canvas.getContext('2d'), W = canvas.width = 128, H = canvas.height = 128;
+  const pts = [[0,0]]; for (let i = 0; i < 60; i += 3) pts.push([sample[i], sample[i+1]]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const mnx = Math.min(...xs), mny = Math.min(...ys), sc = 100 / Math.max(Math.max(...xs) - mnx, Math.max(...ys) - mny, .01);
+  const ox = (W - (Math.max(...xs) - mnx) * sc) / 2, oy = (H - (Math.max(...ys) - mny) * sc) / 2;
+  const P = p => [ox + (p[0] - mnx) * sc, oy + (p[1] - mny) * sc];
+  g.strokeStyle = '#ff6a3d'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath();
+  for (const [a, b] of BONES) { const [x1, y1] = P(pts[a]), [x2, y2] = P(pts[b]); g.moveTo(x1, y1); g.lineTo(x2, y2); } g.stroke();
+}
+function renderSignals() {
+  const list = $('sigList'); list.innerHTML = '';
+  if (!S.signals.length) list.innerHTML = '<div class="small">No signals yet. Record one on the left, or restore the starters.</div>';
+  S.signals.forEach(s => {
+    const row = document.createElement('div'); row.className = 'sigrow'; row.dataset.sid = s.id;
+    if (s.id === activeId) row.classList.add('on');
+    let pic;
+    if (s.kind === 'custom') { pic = document.createElement('canvas'); drawPose(pic, s.samples[0]); }
+    else { pic = document.createElement('div'); pic.className = 'ic'; pic.textContent = 'Built-in ' + POSES[s.pose]; }
+    const body = document.createElement('div');
+    body.innerHTML = `<div class="row" style="margin-bottom:8px"><input type="text" maxlength="30" aria-label="Signal name"><span class="small" style="flex:none"></span></div>`;
+    const nm = body.querySelector('input'); nm.value = s.name;
+    nm.onchange = () => { s.name = nm.value.trim() || s.name; save(); renderLegend(); };
+    body.querySelector('.small').textContent = s.kind === 'custom' ? s.samples.length + ' samples' : 'finger shape';
+    body.appendChild(chordPicker(s.chord, c => { s.chord = c; save(); renderLegend(); if (activeId === s.id) { current = s; setActive(s.id); } }));
+    const acts = document.createElement('div'); acts.className = 'row'; acts.style.marginTop = '8px';
+    if (s.kind === 'custom') { const more = document.createElement('button'); more.textContent = 'Add more samples'; more.onclick = () => recordPose(s); acts.appendChild(more); }
+    const del = document.createElement('button'); del.textContent = 'Delete';
+    del.onclick = () => { const i = S.signals.indexOf(s); S.signals.splice(i, 1); save(); renderAll(); toast(`Deleted "${s.name}"`, () => { S.signals.splice(i, 0, s); save(); renderAll(); }); };
+    acts.appendChild(del); body.appendChild(acts);
+    row.append(pic, body); list.appendChild(row);
+  });
+}
+function renderLegend() {
+  const lg = $('legend'); lg.innerHTML = '';
+  S.signals.forEach(s => {
+    const c = document.createElement('div'); c.className = 'chip' + (s.id === activeId ? ' on' : ''); c.dataset.sid = s.id;
+    c.textContent = s.name; const b = document.createElement('b'); b.textContent = chordName(s.chord); c.appendChild(b); lg.appendChild(c);
+  });
+}
+const renderAll = () => { renderSignals(); renderLegend(); };
+
+async function recordPose(existing) {
+  if (!landmarker) { $('recSigStat').textContent = 'Start the camera first (Play tab, "Start camera and sound").'; return; }
+  const btn = $('recSig'); btn.disabled = true;
+  const cnt = $('count'); cnt.classList.add('on');
+  for (const n of [3, 2, 1]) { cnt.textContent = n; $('recSigStat').textContent = 'Get your pose ready…'; await new Promise(r => setTimeout(r, 700)); }
+  cnt.classList.remove('on');
+  capture = []; const t0 = performance.now();
+  await new Promise(r => { const iv = setInterval(() => {
+    const p = Math.min(1, (performance.now() - t0) / 2000); $('progBar').style.width = p * 100 + '%';
+    $('recSigStat').textContent = capture.length ? `Hold it… ${capture.length} frames` : 'No hand seen. Keep it in the camera view.';
+    if (p >= 1) { clearInterval(iv); r(); } }, 80); });
+  const got = capture; capture = null; btn.disabled = false; $('progBar').style.width = '0';
+  if (got.length < 8) { $('recSigStat').textContent = 'Not enough frames with a hand in view. Try again with better light.'; return; }
+  const step = Math.max(1, Math.floor(got.length / 20)), samples = got.filter((_, i) => i % step === 0).slice(0, 20);
+  if (existing) { existing.samples = [...existing.samples, ...samples].slice(-60); $('recSigStat').textContent = `Added ${samples.length} samples to "${existing.name}".`; }
+  else {
+    const name = $('newName').value.trim() || 'Signal ' + (S.signals.length + 1);
+    S.signals.unshift({id:'c' + Date.now().toString(36), kind:'custom', name, chord:newChord, samples});
+    $('newName').value = ''; $('recSigStat').textContent = `Saved "${name}". Try it now: it shows above the camera when recognised.`;
+  }
+  save(); renderAll();
+}
+$('recSig').onclick = () => recordPose(null);
+$('resetStart').onclick = () => { const have = new Set(S.signals.map(s => s.id)); STARTERS().forEach(s => { if (!have.has(s.id)) S.signals.push(s); }); save(); renderAll(); toast('Starter signals restored'); };
+$('expBtn').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type:'application/json'}));
+  a.download = 'chordhands-signals.json'; a.click();
+};
+$('impBtn').onclick = () => $('impFile').click();
+$('impFile').onchange = async e => {
+  try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.signals)) throw 0; S = {...S, ...d}; save(); renderAll(); $('strict').value = S.strict; toast('Backup loaded'); }
+  catch { toast('That file is not a Chord Hands backup'); }
+  e.target.value = '';
+};
+let toastT;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg; $('toast').classList.add('on'); $('toastUndo').classList.toggle('hide', !undo);
+  $('toastUndo').onclick = () => { undo?.(); $('toast').classList.remove('on'); };
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 5000);
+}
+
+/* ---------- routing ---------- */
+function route() {
+  const sig = location.hash === '#signals';
+  $('play').classList.toggle('on', !sig); $('signals').classList.toggle('on', sig);
+  $('nPlay').classList.toggle('on', !sig); $('nSig').classList.toggle('on', sig);
+  (sig ? $('slotSig') : $('slotPlay')).appendChild($('stage'));
+  $('hdrInfo').textContent = sig ? 'Teach it your own hand signals and chords.' : 'Hold up a hand signal to play a chord. Sing along.';
+  if (sig) renderSignals();
+}
+addEventListener('hashchange', route);
+renderAll(); route();
+</script>
+</body>
+</html>
