@@ -39,14 +39,37 @@ nav a.on{color:var(--ink);background:var(--panel)}
 .view.on{display:grid}
 #play{grid-template-columns:minmax(0,1fr) 330px}
 #signals{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-@media(max-width:900px){#play,#signals{grid-template-columns:minmax(0,1fr)}}
+#songs{grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:900px){#play,#signals,#songs{grid-template-columns:minmax(0,1fr)}}
+.songbar{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:12px}
+.songbar .hd{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.songbar .hd b{font:800 20px Archivo,sans-serif;font-stretch:110%}
+.songbar .hd button{margin-left:auto}
+.sec{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.sec>span{color:var(--mut);font-size:13px;width:70px;flex:none}
+.tok{display:inline-flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;padding:3px 10px;background:#18151a;line-height:1.2}
+.tok b{font:800 20px Archivo,sans-serif}
+.tok i{font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap}
+.tok.on{border-color:var(--acc);background:#33201a}
+.songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.song{background:#18151a;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.song.on{border-color:var(--acc)}
+.song h4{margin:0;font:800 18px/1.15 Archivo,sans-serif;font-stretch:105%}
+.song .by{color:var(--mut);font-size:14px;margin-top:-6px}
+.song .cs{display:flex;flex-wrap:wrap;gap:4px}
+.song .cs span{border:1px solid var(--line);border-radius:7px;padding:1px 7px;font-weight:600;font-size:14px}
+.song .row button{flex:1}
+textarea{width:100%;min-height:110px;background:#141115;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:16px/1.4 Inter,sans-serif;color:inherit}
+.banner{border:1px solid var(--acc);background:#2a1914;border-radius:12px;padding:10px 12px;font-size:14px}
 .stage{position:relative;background:#000;border-radius:16px;overflow:hidden;height:calc(100vh - 210px);min-height:340px}
 #signals .stage{height:auto;aspect-ratio:4/3;min-height:0}
+#play.withsong .stage{height:calc(100vh - 400px);min-height:300px}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .stage video{transform:scaleX(-1)}
 .marquee{position:absolute;left:18px;top:8px;pointer-events:none;text-shadow:0 4px 30px rgba(0,0,0,.7)}
 .chord{font:900 clamp(72px,13vw,210px)/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;transition:color .15s}
 .chord.idle{color:rgba(243,238,231,.35)}
+.chord.two{font-size:clamp(56px,9vw,150px)}
 .sig{font-size:18px;color:var(--acc2);margin-top:4px}
 #signals .chord{font-size:clamp(48px,7vw,96px)}
 .pill{position:absolute;left:14px;bottom:14px;background:rgba(19,17,20,.8);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}
@@ -99,7 +122,7 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
 <body>
 <header>
   <div class="logo">Chord<span>Hands</span></div>
-  <nav><a href="#play" id="nPlay">Play</a><a href="#signals" id="nSig">My signals</a></nav>
+  <nav><a href="#play" id="nPlay">Play</a><a href="#songs" id="nSongs">Songs</a><a href="#signals" id="nSig">My signals</a></nav>
   <span class="small" id="hdrInfo">Hold up a hand signal to play a chord. Sing along.</span>
 </header>
 
@@ -117,12 +140,13 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
         <div class="start" id="startCard">
           <div>
             <h1>Sing. Show a hand. Hear the chord.</h1>
-            <p>Your camera reads hand signals and plays chords while you sing. 1 to 4 fingers play C, G, Am and F; an open hand plays Em, a thumbs-up plays Dm, a fist goes quiet.</p>
+            <p>Your camera reads hand signals from one or both hands and plays chords while you sing. 1 to 4 fingers play C, G, Am and F; an open hand plays Em, a thumbs-up plays Dm, a fist goes quiet. Pick a song in the Songs tab to load its chords onto your hand shapes.</p>
             <button class="pri" id="startBtn">Start camera and sound</button>
           </div>
         </div>
       </div>
     </div>
+    <div class="songbar hide" id="songBar"></div>
     <div class="legend" id="legend"></div>
   </div>
   <aside class="panel">
@@ -164,8 +188,16 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
   </div>
   <div class="panel">
     <h2>Your signals</h2>
+    <div class="banner hide" id="sigBanner"></div>
     <div class="small">Change a chord, rename, or delete any signal. Your recorded poses are checked first, then the built-in finger shapes. Everything is saved in this browser.</div>
     <div class="sl" id="sigList"></div>
+    <div>
+      <h3>Add a built-in hand shape</h3>
+      <div class="small" style="margin-bottom:8px">Ready-made shapes that need no recording, like rock on, hang loose or the OK sign.</div>
+      <select id="addShape" style="width:100%;margin-bottom:8px" aria-label="Built-in shape"></select>
+      <div id="addShapeChord"></div>
+      <button id="addShapeBtn" style="width:100%;margin-top:8px">Add shape</button>
+    </div>
     <div>
       <h3>Match strictness</h3>
       <input type="range" id="strict" min="0.2" max="0.8" step="0.02">
@@ -179,6 +211,27 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
     </div>
   </div>
 </section>
+
+<section class="view" id="songs">
+  <div class="panel">
+    <h2>Songs</h2>
+    <div class="small">Load a song and its chords go onto your hand shapes. The first chord goes on 1 finger, the next on 2 fingers, and so on. A fist is always silence. Your own signals come back when you unload the song. Chords are simplified, guitar-friendly versions.</div>
+    <input type="text" id="songQ" placeholder="Search songs or artists" aria-label="Search songs" style="width:100%">
+    <div class="small" id="songCount"></div>
+    <div class="songs" id="songList"></div>
+    <div class="small hide" id="songMiss"></div>
+  </div>
+  <aside class="panel">
+    <h2>Add a song</h2>
+    <div class="small">Can't find it? Look up the chords online, then type them here. One section per line, like <b>Verse: G D Em C</b>.</div>
+    <a id="lookUp" href="https://www.ultimate-guitar.com/" target="_blank" rel="noopener" style="color:var(--acc2)">Look up chords online</a>
+    <div><h3>Title</h3><input type="text" id="nsTitle" maxlength="60" style="width:100%"></div>
+    <div><h3>Artist</h3><input type="text" id="nsArtist" maxlength="60" style="width:100%"></div>
+    <div><h3>Chords</h3><textarea id="nsChords" placeholder="Verse: G D Em C&#10;Chorus: C D G"></textarea></div>
+    <div class="small" id="nsStat"></div>
+    <button class="pri" id="nsAdd">Save and load song</button>
+  </aside>
+</section>
 </main>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
 
@@ -187,8 +240,17 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
 const $ = id => document.getElementById(id);
 const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const TYPES = [['','major',[0,4,7]],['m','minor',[0,3,7]],['7','7',[0,4,7,10]],['maj7','maj7',[0,4,7,11]],['m7','m7',[0,3,7,10]],
-  ['sus2','sus2',[0,2,7]],['sus4','sus4',[0,5,7]],['6','6',[0,4,7,9]],['add9','add9',[0,4,7,14]],['dim','dim',[0,3,6]],['aug','aug',[0,4,8]]];
-const POSES = {fist:'Fist',1:'1 finger',2:'2 fingers',3:'3 fingers',4:'4 fingers',5:'Open hand',thumb:'Thumbs up'};
+  ['sus2','sus2',[0,2,7]],['sus4','sus4',[0,5,7]],['6','6',[0,4,7,9]],['add9','add9',[0,4,7,14]],['dim','dim',[0,3,6]],['aug','aug',[0,4,8]],['5','power (5)',[0,7,12]]];
+const POSES = {fist:'Fist',1:'1 finger',2:'2 fingers (peace)',3:'3 fingers',4:'4 fingers',5:'Open hand',thumb:'Thumbs up',
+  rock:'Rock on',shaka:'Hang loose',L:'L shape',ily:'I love you',pinky:'Pinky up',ok:'OK sign',gun3:'3 with thumb',thumbdown:'Thumbs down'};
+const HOW = {fist:'All fingers curled',1:'Index finger up',2:'Index and middle up',3:'Index, middle and ring up',4:'Four fingers up, thumb tucked',
+  5:'All five spread',thumb:'Fist, thumb pointing up',thumbdown:'Fist, thumb pointing down',rock:'Index and pinky up, thumb tucked',
+  shaka:'Thumb and pinky out',L:'Thumb and index out',ily:'Thumb, index and pinky out',pinky:'Only the pinky up',
+  ok:'Thumb and index touch, other three up',gun3:'Thumb, index and middle out'};
+// [thumb,index,middle,ring,pinky] -> shape
+const PAT = {'00000':'fist','01000':'1','01100':'2','01110':'3','01111':'4','11111':'5','01001':'rock','10001':'shaka',
+  '11000':'L','11001':'ily','00001':'pinky','11100':'gun3'};
+const SONG_SHAPES = ['1','2','3','4','5','thumb','rock','shaka','L','pinky','ily','ok','gun3','thumbdown'];
 const STARTERS = () => [
   ['1',{root:0,type:''}],['2',{root:7,type:''}],['3',{root:9,type:'m'}],['4',{root:5,type:''}],
   ['5',{root:4,type:'m'}],['thumb',{root:2,type:'m'}],['fist',{silence:true}]
@@ -201,7 +263,16 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 /* ---------- chords ---------- */
-const chordName = c => !c || c.silence ? '—' : c.custom ? (c.name || 'Custom') : NN[c.root] + c.type;
+const chordName = c => !c || c.silence ? '—' : c.custom ? (c.name || 'Custom') : c.label || NN[c.root] + c.type;
+const TYPE_KEYS = TYPES.map(t => t[0]).sort((a, b) => b.length - a.length);
+function parseChord(tok) {
+  const m = /^([A-G])([#b]?)(.*)$/.exec(tok.trim());
+  if (!m) return null;
+  const root = (NN.indexOf(m[1]) + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  let rest = m[3].split('/')[0].replace(/^min/, 'm').replace(/^M7/, 'maj7').replace(/^maj(?!7)/, '');
+  return {root, type:TYPE_KEYS.find(t => rest.startsWith(t)) ?? '', label:tok.trim()};
+}
+const splitChords = line => line.split(/[\s,|]+/).filter(t => parseChord(t));
 function voicing(c) {
   if (!c || c.silence) return [];
   if (c.custom) return [...c.notes].sort((a,b)=>a-b);
@@ -231,7 +302,8 @@ function makeSynth(kind) {
   if (kind === 'lead') return new Tone.PolySynth(Tone.Synth, {volume:-16, oscillator:{type:'fatsquare', count:2, spread:20}, envelope:{attack:.01, decay:.2, sustain:.6, release:.4}});
   return new Tone.PolySynth(Tone.Synth, {volume:-16, oscillator:{type:'fatsawtooth', count:3, spread:30}, envelope:{attack:.5, decay:.3, sustain:.85, release:1.6}});
 }
-let fx, instVolNode, recDest, voiceGain, monitorGain, micStream, inst = null, instDef = null, held = [], current = null, loadTok = 0;
+let fx, instVolNode, recDest, voiceGain, monitorGain, micStream, inst = null, instDef = null, loadTok = 0;
+const voices = {};   // notes each hand (or a preview) wants sounding: 'L', 'R', 'pv'
 function setupAudio() {
   fx = new Tone.Reverb({decay:2.6, wet:.22});
   instVolNode = new Tone.Volume(S.instVol);
@@ -272,21 +344,29 @@ async function loadInstrument(id) {
   inst.connect(fx);
   if (old) setTimeout(() => old.dispose(), 2500);
   if (!$('instStat').textContent.startsWith('Could')) $('instStat').textContent = '';
-  if (current) attackChord(current.chord);
+  playHands();
 }
-function attackChord(chord) {
-  releaseChord();
+// A note starts when the first hand wants it and stops when the last hand lets go, so two hands never cut each other off.
+function wantedElsewhere(k) { const w = new Set(); for (const [o, n] of Object.entries(voices)) if (o !== k) n.forEach(x => w.add(x)); return w; }
+function attackChord(chord, k = 'pv') {
+  releaseChord(k);
   if (!inst || !chord || chord.silence) return;
-  const notes = voicing(chord).map(m => Tone.Frequency(m, 'midi').toNote());
+  const notes = voicing(chord).map(m => Tone.Frequency(m, 'midi').toNote()), busy = wantedElsewhere(k);
   const t = Tone.now(), gap = instDef?.strum || 0;
-  notes.forEach((n, i) => inst.triggerAttack(n, t + i * gap, i ? .7 : .85));
-  held = notes;
+  notes.filter(n => !busy.has(n)).forEach((n, i) => inst.triggerAttack(n, t + i * gap, i ? .7 : .85));
+  voices[k] = notes;
 }
-function releaseChord() { if (inst && held.length) inst.triggerRelease(held, Tone.now()); held = []; }
-const editing = () => location.hash === '#signals';   // no chords play while making signals
+function releaseChord(k) {
+  if (k === undefined) { Object.keys(voices).forEach(x => releaseChord(x)); return; }
+  const n = voices[k]; delete voices[k];
+  if (!inst || !n?.length) return;
+  const busy = wantedElsewhere(k), off = n.filter(x => !busy.has(x));
+  if (off.length) inst.triggerRelease(off, Tone.now());
+}
+const editing = () => location.hash === '#signals' || location.hash === '#songs';   // chords only play on the Play page
 async function previewChord(chord) {
   if (!inst) return;
-  attackChord(chord); setTimeout(() => { if (editing() || !current || current.chord !== chord) releaseChord(); else attackChord(current.chord); }, 900);
+  attackChord(chord, 'pv'); setTimeout(() => releaseChord('pv'), 900);
 }
 
 /* ---------- camera + hand tracking ---------- */
@@ -311,9 +391,12 @@ const aspect = () => (vid.videoWidth || 4) / (vid.videoHeight || 3);
 function fingers(lm) {
   const a = aspect(), d = (i, j) => Math.hypot((lm[i].x - lm[j].x) * a, lm[i].y - lm[j].y, (lm[i].z - lm[j].z) * a);
   const ext = [[8,6],[12,10],[16,14],[20,18]].map(([t,p]) => d(t,0) > d(p,0) * 1.12);
-  const thumb = d(4,5) > d(0,9) * 0.55 && d(4,9) > d(3,9);
-  const n = ext.filter(Boolean).length;
-  return n === 4 && thumb ? '5' : n === 0 ? (thumb ? 'thumb' : 'fist') : String(n);
+  const palm = d(0,9), thumb = d(4,17) > d(2,17) * 1.15 && d(4,5) > palm * 0.45;
+  if (ext[1] && ext[2] && ext[3] && d(4,8) < palm * 0.35) return ['ok'];
+  const key = (thumb ? '1' : '0') + ext.map(e => e ? '1' : '0').join('');
+  const alt = (thumb ? '0' : '1') + key.slice(1);          // thumb is the least reliable finger: try it both ways
+  const nm = k => k === '10000' ? (lm[4].y < lm[2].y ? 'thumb' : 'thumbdown') : PAT[k];
+  return [nm(key), nm(alt)].filter(Boolean);
 }
 function feats(lm, hand) {
   const a = aspect(), w = lm[0], f = hand === 'Left' ? -1 : 1;
@@ -327,11 +410,19 @@ function classify(lm, hand) {
   let best = null, bd = Infinity;
   for (const s of S.signals) if (s.kind === 'custom') for (const q of s.samples) { const d = dist(f, q); if (d < bd) { bd = d; best = s; } }
   if (best && bd < S.strict) return {sig:best, d:bd, f};
-  const pose = fingers(lm);
-  return {sig:S.signals.find(s => s.kind === 'builtin' && s.pose === pose) || null, pose, d:bd, f};
+  const poses = fingers(lm);
+  for (const p of poses) { const sig = S.signals.find(s => s.kind === 'builtin' && s.pose === p); if (sig) return {sig, pose:p, d:bd, f}; }
+  return {sig:null, pose:poses[0], d:bd, f};
 }
 
-let pendId, pendN = 0, activeId = null, lastHand = null, capture = null;
+let lastHand = null, capture = null;
+const hands = {};   // per hand on screen: {pend, n, id, x}
+const sigById = id => S.signals.find(x => x.id === id) || null;
+const activeIds = () => new Set(Object.values(hands).map(h => h.id).filter(Boolean));
+const activeSigs = () => Object.values(hands).filter(h => h.id).sort((a, b) => a.x - b.x).map(h => sigById(h.id)).filter(Boolean);
+function playHands() {
+  for (const [k, h] of Object.entries(hands)) { const sg = sigById(h.id); if (sg && !editing()) attackChord(sg.chord, k); else releaseChord(k); }
+}
 function loop() {
   requestAnimationFrame(loop);
   if (!landmarker || vid.readyState < 2 || vid.currentTime === lastT) return;
@@ -340,18 +431,29 @@ function loop() {
   if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
   ctx.clearRect(0, 0, cv.width, cv.height);
   let pick = null; lastHand = null;
+  const seen = {};
   res.landmarks.forEach((lm, i) => {
     const hand = res.handednesses?.[i]?.[0]?.categoryName || 'Right';
-    const m = classify(lm, hand);
+    let k = hand === 'Left' ? 'L' : 'R'; if (seen[k]) k += '2';
+    const m = classify(lm, hand); m.x = 1 - lm[0].x; seen[k] = m;
     if (!lastHand) lastHand = m;
     if (!pick && m.sig) pick = m;
     drawHand(lm, m);
   });
   if (capture && lastHand) capture.push(lastHand.f);
-  const id = pick ? pick.sig.id : null;
-  if (id === pendId) pendN++; else { pendId = id; pendN = 1; }
-  if (id !== activeId && pendN >= (id ? 3 : 7)) setActive(id);
-  if (!res.landmarks.length) status('No hand in view'); else status(pick ? 'Seeing: ' + pick.sig.name : 'Hand seen, signal not recognised');
+  let changed = false;
+  for (const k of new Set([...Object.keys(hands), ...Object.keys(seen)])) {
+    const h = hands[k] ||= {pend:undefined, n:0, id:null, x:.5}, m = seen[k], id = m?.sig?.id ?? null;
+    if (m) h.x = m.x;
+    if (id === h.pend) h.n++; else { h.pend = id; h.n = 1; }
+    if (id !== h.id && h.n >= (id ? 3 : 7)) {
+      h.id = id; changed = true;
+      const sg = sigById(id); if (sg && !editing()) attackChord(sg.chord, k); else releaseChord(k);
+    }
+    if (!m && !h.id && h.n > 60) delete hands[k];
+  }
+  if (changed) { const name = refreshDisplay(); if (recording) chordLog.push(name); }
+  if (!res.landmarks.length) status('No hand in view'); else status(pick ? 'Seeing: ' + pick.sig.name : lastHand?.pose ? 'Seeing ' + POSES[lastHand.pose] + ', which has no chord yet' : 'Hand seen, signal not recognised');
 }
 function drawHand(lm, m) {
   const W = cv.width, H = cv.height, P = p => [(1 - p.x) * W, p.y * H], on = !!m.sig;
@@ -366,16 +468,14 @@ function drawHand(lm, m) {
   ctx.fillStyle = 'rgba(19,17,20,.85)'; ctx.fillRect(x - tw / 2, y + fs * .6, tw, fs * 1.6);
   ctx.fillStyle = on ? '#ffc9b5' : '#fff'; ctx.fillText(label, x, y + fs * 1.85);
 }
-function setActive(id) {
-  activeId = id;
-  const s = S.signals.find(x => x.id === id) || null;
-  current = s;
-  const name = s ? chordName(s.chord) : '—';
-  document.querySelectorAll('.chord').forEach(e => { e.textContent = name; e.classList.toggle('idle', !s || !!s.chord.silence); });
-  document.querySelectorAll('.sig').forEach(e => e.textContent = s ? s.name : 'No hand signal');
-  document.querySelectorAll('[data-sid]').forEach(e => e.classList.toggle('on', e.dataset.sid === id));
-  if (editing()) releaseChord(); else attackChord(s?.chord);
-  if (recording) chordLog.push(name);
+function refreshDisplay() {
+  const list = activeSigs(), names = [...new Set(list.filter(x => !x.chord.silence).map(x => chordName(x.chord)))], ids = activeIds();
+  const name = names.length ? names.join(' + ') : '—';
+  document.querySelectorAll('.chord').forEach(e => { e.textContent = name; e.classList.toggle('idle', !names.length); e.classList.toggle('two', names.length > 1); });
+  document.querySelectorAll('.sig').forEach(e => e.textContent = list.length ? list.map(x => x.name).join(' + ') : 'No hand signal');
+  document.querySelectorAll('[data-sid]').forEach(e => e.classList.toggle('on', ids.has(e.dataset.sid)));
+  document.querySelectorAll('.tok').forEach(e => e.classList.toggle('on', names.includes(e.dataset.c)));
+  return name;
 }
 function status(t, err) { const p = $('status'); if (p.textContent !== t) p.textContent = t; p.classList.toggle('err', !!err); }
 
@@ -424,7 +524,7 @@ $('micBtn').onclick = async () => {
 let pcm = [], recording = false, recStart = 0, chordLog = [], recTimer, takeN = 0;
 $('recBtn').onclick = () => recording ? finishRec() : startRec();
 function startRec() {
-  pcm = []; chordLog = [current ? chordName(current.chord) : '—'];
+  pcm = []; chordLog = [refreshDisplay()];
   recording = true; recStart = performance.now();
   $('recBtn').textContent = 'Stop recording'; $('recBtn').classList.add('on'); $('recDot').classList.add('on');
   recTimer = setInterval(() => { $('recDot').textContent = 'REC ' + fmt((performance.now() - recStart) / 1000); }, 250);
@@ -478,9 +578,9 @@ function chordPicker(chord, onChange) {
     if (c.custom) { nm.value = c.name || ''; kb.querySelectorAll('div').forEach(k => k.classList.toggle('sel', c.notes.includes(+k.dataset.m))); }
   };
   const emit = () => { paint(); onChange(JSON.parse(JSON.stringify(c))); };
-  rs.onchange = () => { c.root = +rs.value; emit(); };
+  rs.onchange = () => { c.root = +rs.value; delete c.label; emit(); };
   ts.onchange = () => {
-    const v = ts.value; delete c.silence; delete c.custom;
+    const v = ts.value; delete c.silence; delete c.custom; delete c.label;
     if (v === 'silence') c.silence = true;
     else if (v === 'custom') { const prev = voicing({root:c.root ?? 0, type:c.type ?? ''}).slice(1).map(m => m >= 72 ? m - 12 : m); Object.assign(c, {custom:true, notes:c.notes || prev, name:c.name || NN[c.root ?? 0] + (c.type ?? '') + '*'}); }
     else { c.type = v; c.root = +rs.value; delete c.notes; delete c.name; }
@@ -513,16 +613,17 @@ function renderSignals() {
   if (!S.signals.length) list.innerHTML = '<div class="small">No signals yet. Record one on the left, or restore the starters.</div>';
   S.signals.forEach(s => {
     const row = document.createElement('div'); row.className = 'sigrow'; row.dataset.sid = s.id;
-    if (s.id === activeId) row.classList.add('on');
+    if (activeIds().has(s.id)) row.classList.add('on');
     let pic;
     if (s.kind === 'custom') { pic = document.createElement('canvas'); drawPose(pic, s.samples[0]); }
-    else { pic = document.createElement('div'); pic.className = 'ic'; pic.textContent = 'Built-in ' + POSES[s.pose]; }
+    else { pic = document.createElement('div'); pic.className = 'ic'; pic.textContent = POSES[s.pose]; }
     const body = document.createElement('div');
     body.innerHTML = `<div class="row" style="margin-bottom:8px"><input type="text" maxlength="30" aria-label="Signal name"><span class="small" style="flex:none"></span></div>`;
     const nm = body.querySelector('input'); nm.value = s.name;
     nm.onchange = () => { s.name = nm.value.trim() || s.name; save(); renderLegend(); };
-    body.querySelector('.small').textContent = s.kind === 'custom' ? s.samples.length + ' samples' : 'finger shape';
-    body.appendChild(chordPicker(s.chord, c => { s.chord = c; save(); renderLegend(); if (activeId === s.id) { current = s; setActive(s.id); } }));
+    body.querySelector('.small').textContent = s.kind === 'custom' ? s.samples.length + ' samples' : HOW[s.pose] || 'built-in shape';
+    body.querySelector('.small').style.flex = '1 1 140px';
+    body.appendChild(chordPicker(s.chord, c => { s.chord = c; save(); renderLegend(); playHands(); refreshDisplay(); }));
     const acts = document.createElement('div'); acts.className = 'row'; acts.style.marginTop = '8px';
     if (s.kind === 'custom') { const more = document.createElement('button'); more.textContent = 'Add more samples'; more.onclick = () => recordPose(s); acts.appendChild(more); }
     const del = document.createElement('button'); del.textContent = 'Delete';
@@ -534,11 +635,158 @@ function renderSignals() {
 function renderLegend() {
   const lg = $('legend'); lg.innerHTML = '';
   S.signals.forEach(s => {
-    const c = document.createElement('div'); c.className = 'chip' + (s.id === activeId ? ' on' : ''); c.dataset.sid = s.id;
+    const c = document.createElement('div'); c.className = 'chip' + (activeIds().has(s.id) ? ' on' : ''); c.dataset.sid = s.id;
     c.textContent = s.name; const b = document.createElement('b'); b.textContent = chordName(s.chord); c.appendChild(b); lg.appendChild(c);
   });
 }
-const renderAll = () => { renderSignals(); renderLegend(); };
+const renderAll = () => { renderSignals(); renderLegend(); renderSongBar(); renderShapeAdd(); };
+
+/* ---------- built-in shape adder ---------- */
+let shapeChord = {root:0, type:''};
+$('addShapeChord').appendChild(chordPicker(shapeChord, c => shapeChord = c));
+function renderShapeAdd() {
+  const have = new Set(S.signals.filter(s => s.kind === 'builtin').map(s => s.pose));
+  const free = Object.keys(POSES).filter(p => !have.has(p));
+  $('addShape').innerHTML = free.length ? free.map(p => `<option value="${p}">${POSES[p]}: ${HOW[p]}</option>`).join('') : '<option value="">All built-in shapes are in use</option>';
+  $('addShapeBtn').disabled = !free.length;
+  const b = $('sigBanner'); b.classList.toggle('hide', !S.song);
+  if (S.song) b.textContent = `Song loaded: ${S.song.title}. Changes here only apply while this song is loaded. Unload it on the Play page to get your own signals back.`;
+}
+$('addShapeBtn').onclick = () => {
+  const p = $('addShape').value; if (!p) return;
+  S.signals.push({id:'b' + p, kind:'builtin', pose:p, name:POSES[p], chord:JSON.parse(JSON.stringify(shapeChord))});
+  save(); renderAll(); toast(`Added "${POSES[p]}"`);
+};
+
+/* ---------- songs ---------- */
+const LIB = [
+  ['Let It Be','The Beatles','Verse: C G Am F C G F C|Chorus: Am G F C C G F C'],
+  ['Hey Jude','The Beatles','Verse: F C C7 F Bb F C F'],
+  ['Twist and Shout','The Beatles','Verse: D G A A'],
+  ["Knockin' on Heaven's Door",'Bob Dylan','Verse: G D Am Am|Chorus: G D C C'],
+  ["Blowin' in the Wind",'Bob Dylan','Verse: G C G C G C D|Chorus: C D G Em C D G'],
+  ['Stand by Me','Ben E. King','Verse: A A F#m F#m D E A A'],
+  ['Hallelujah','Leonard Cohen','Verse: C Am C Am F G C G|Build: C F G Am F G E Am|Chorus: F Am F C G C'],
+  ["I'm Yours",'Jason Mraz','Verse: C G Am F'],
+  ['Someone Like You','Adele','Verse: A C#m F#m D'],
+  ['Take Me Home, Country Roads','John Denver','Verse: G Em D C G|Chorus: G D Em C G D C G'],
+  ['Leaving on a Jet Plane','John Denver','Verse: G C G C G C D D|Chorus: G C G C G C D D'],
+  ['Wagon Wheel','Old Crow Medicine Show','Verse: G D Em C G D C C'],
+  ['Perfect','Ed Sheeran','Verse: G Em C D|Chorus: Em C G D'],
+  ["Can't Help Falling in Love",'Elvis Presley','Verse: C Em Am F C G|Turn: F G Am F C G C'],
+  ['House of the Rising Sun','The Animals','Verse: Am C D F Am C E E|Turn: Am C D F Am E Am E'],
+  ['Hotel California','Eagles','Verse: Bm F# A E G D Em F#'],
+  ['Wonderwall','Oasis','Verse: Em7 G Dsus4 A7sus4'],
+  ['Zombie','The Cranberries','Verse: Em C G D'],
+  ['With or Without You','U2','Verse: D A Bm G'],
+  ['Brown Eyed Girl','Van Morrison','Verse: G C G D|Chorus: C D G Em C D G D'],
+  ['Bad Moon Rising','Creedence Clearwater Revival','Verse: D A G D|Chorus: G D A G D'],
+  ['Three Little Birds','Bob Marley','Verse: A D A E A D A'],
+  ['No Woman, No Cry','Bob Marley','Verse: C G Am F C F C G'],
+  ['Sweet Home Alabama','Lynyrd Skynyrd','Verse: D C G G'],
+  ['A Horse with No Name','America','Verse: Em D Em D'],
+  ['Imagine','John Lennon','Verse: C Cmaj7 F C Cmaj7 F|Build: F Am Dm F G G7|Chorus: F G C E7'],
+  ['Smells Like Teen Spirit','Nirvana','Riff: F5 Bb5 Ab5 Db5'],
+  ['Seven Nation Army','The White Stripes','Riff: E5 E5 G5 E5 D5 C5 B5'],
+  ['La Bamba','Ritchie Valens','Verse: C F G G'],
+  ['Riptide','Vance Joy','Verse: Am G C C'],
+  ['Viva la Vida','Coldplay','Verse: C D G Em'],
+  ['Counting Stars','OneRepublic','Verse: Am C G F'],
+  ['Someone You Loved','Lewis Capaldi','Verse: C G Am F'],
+  ['Stay with Me','Sam Smith','Verse: Am F C C'],
+  ['Hit the Road Jack','Ray Charles','Verse: Am G F E'],
+  ['Island in the Sun','Weezer','Verse: Em Am D G'],
+  ['Good Riddance (Time of Your Life)','Green Day','Verse: G C D D|Chorus: Em D C G'],
+  ["Ain't No Sunshine",'Bill Withers','Verse: Am Em G Am'],
+  ['Wish You Were Here','Pink Floyd','Verse: C D Am G D C Am G'],
+  ['Hey There Delilah','Plain White T’s','Verse: D F#m D F#m G A Bm'],
+  ['Ring of Fire','Johnny Cash','Verse: G C G D G'],
+  ['Happy Birthday','Traditional','Song: G D D G G C G D G'],
+  ['Twinkle Twinkle Little Star','Traditional','Verse: C C F C F C G C|Middle: C F C G C F C G'],
+  ['Amazing Grace','Traditional','Verse: G G7 C G G Em D D G G7 C G G D G G'],
+  ['Silent Night','Traditional','Verse: C C G C F C F C G G C C'],
+  ['Jingle Bells','Traditional','Chorus: G G C G A7 D7 G G C G D7 G'],
+  ['You Are My Sunshine','Traditional','Song: C C F C F C G C'],
+].map(([title, artist, secs]) => ({title, artist, sections:secs.split('|').map(x => { const [name, ch] = x.split(': '); return {name, chords:ch}; })}));
+const allSongs = () => [...(S.mySongs || []).map(x => ({...x, mine:true})), ...LIB];
+const uniqChords = song => [...new Set(song.sections.flatMap(x => splitChords(x.chords)))];
+function loadSong(song) {
+  if (!S.song) S.beforeSong = JSON.parse(JSON.stringify(S.signals));
+  const chords = uniqChords(song).slice(0, SONG_SHAPES.length);
+  S.signals = [...chords.map((tok, i) => ({id:'b' + SONG_SHAPES[i], kind:'builtin', pose:SONG_SHAPES[i], name:POSES[SONG_SHAPES[i]], chord:parseChord(tok)})),
+    {id:'bfist', kind:'builtin', pose:'fist', name:POSES.fist, chord:{silence:true}}];
+  S.song = {title:song.title, artist:song.artist, sections:song.sections};
+  save(); renderAll(); renderSongs(); location.hash = '#play';
+  toast(`Loaded "${song.title}". Its chords are on your hand shapes now.`);
+}
+function unloadSong() {
+  const prev = S.signals, prevSong = S.song;
+  if (S.beforeSong) S.signals = S.beforeSong;
+  delete S.song; delete S.beforeSong; save(); renderAll(); renderSongs(); for (const k in hands) delete hands[k]; releaseChord(); refreshDisplay();
+  toast('Back to your own signals', () => { S.beforeSong = JSON.parse(JSON.stringify(S.signals)); S.signals = prev; S.song = prevSong; save(); renderAll(); renderSongs(); });
+}
+function renderSongBar() {
+  const bar = $('songBar'); bar.classList.toggle('hide', !S.song); bar.innerHTML = '';
+  $('play').classList.toggle('withsong', !!S.song);
+  if (!S.song) return;
+  const hd = document.createElement('div'); hd.className = 'hd';
+  const t = document.createElement('b'); t.textContent = S.song.title;
+  const by = document.createElement('span'); by.className = 'small'; by.textContent = S.song.artist || '';
+  const u = document.createElement('button'); u.textContent = 'Unload song'; u.onclick = unloadSong;
+  hd.append(t, by, u); bar.appendChild(hd);
+  const shapeOf = {}; S.signals.forEach(x => { const n = chordName(x.chord); if (!(n in shapeOf)) shapeOf[n] = x.name; });
+  const cur = activeSigs().map(x => chordName(x.chord));
+  S.song.sections.forEach(sec => {
+    const row = document.createElement('div'); row.className = 'sec';
+    const l = document.createElement('span'); l.textContent = sec.name; row.appendChild(l);
+    splitChords(sec.chords).forEach(tok => {
+      const k = document.createElement('div'); k.className = 'tok' + (cur.includes(tok) ? ' on' : ''); k.dataset.c = tok;
+      const b = document.createElement('b'); b.textContent = tok;
+      const i = document.createElement('i'); i.textContent = shapeOf[tok] || 'no shape';
+      k.append(b, i); row.appendChild(k);
+    });
+    bar.appendChild(row);
+  });
+}
+function renderSongs() {
+  const q = $('songQ').value.trim().toLowerCase();
+  const list = allSongs().filter(x => !q || (x.title + ' ' + x.artist).toLowerCase().includes(q));
+  $('songCount').textContent = q ? `${list.length} match${list.length === 1 ? '' : 'es'}` : `${list.length} songs`;
+  const box = $('songList'); box.innerHTML = '';
+  list.forEach(song => {
+    const c = document.createElement('div'); c.className = 'song' + (S.song?.title === song.title ? ' on' : '');
+    c.innerHTML = '<h4></h4><div class="by"></div><div class="cs"></div><div class="row"></div>';
+    c.querySelector('h4').textContent = song.title;
+    c.querySelector('.by').textContent = song.artist || (song.mine ? 'Added by you' : '');
+    uniqChords(song).forEach(ch => { const sp = document.createElement('span'); sp.textContent = ch; c.querySelector('.cs').appendChild(sp); });
+    const ld = document.createElement('button'); ld.className = 'pri'; ld.textContent = S.song?.title === song.title ? 'Loaded, play it' : 'Load song';
+    ld.onclick = () => S.song?.title === song.title ? (location.hash = '#play') : loadSong(song);
+    c.querySelector('.row').appendChild(ld);
+    if (song.mine) { const del = document.createElement('button'); del.textContent = 'Delete';
+      del.onclick = () => { const i = S.mySongs.findIndex(x => x.title === song.title); const [gone] = S.mySongs.splice(i, 1); save(); renderSongs();
+        toast(`Deleted "${song.title}"`, () => { S.mySongs.splice(i, 0, gone); save(); renderSongs(); }); };
+      c.querySelector('.row').appendChild(del); }
+    box.appendChild(c);
+  });
+  const miss = $('songMiss'); miss.classList.toggle('hide', !!list.length || !q);
+  miss.textContent = `"${$('songQ').value.trim()}" isn't in the list yet. Use "Look up chords online" on the right, then add it with its chords.`;
+  $('lookUp').href = q ? 'https://www.ultimate-guitar.com/search.php?search_type=title&value=' + encodeURIComponent($('songQ').value.trim()) : 'https://www.ultimate-guitar.com/';
+  $('lookUp').textContent = q ? `Look up chords for "${$('songQ').value.trim()}" online` : 'Look up chords online';
+  if (q && !$('nsTitle').value) $('nsTitle').placeholder = $('songQ').value.trim();
+}
+$('songQ').oninput = renderSongs;
+$('nsAdd').onclick = () => {
+  const title = $('nsTitle').value.trim() || $('nsTitle').placeholder.trim();
+  const sections = $('nsChords').value.split('\n').map(l => l.trim()).filter(Boolean).map((l, i) => {
+    const m = /^([^:]{1,20}):\s*(.*)$/.exec(l); return m ? {name:m[1].trim(), chords:m[2]} : {name:'Part ' + (i + 1), chords:l}; })
+    .map(x => ({name:x.name, chords:splitChords(x.chords).join(' ')})).filter(x => x.chords);
+  if (!title) { $('nsStat').textContent = 'Give the song a title.'; return; }
+  if (!sections.length) { $('nsStat').textContent = 'No chords found. Write chords like G, Em, D7 or Cadd9, separated by spaces.'; return; }
+  const song = {title, artist:$('nsArtist').value.trim(), sections};
+  S.mySongs = [song, ...(S.mySongs || []).filter(x => x.title !== title)];
+  $('nsTitle').value = $('nsArtist').value = $('nsChords').value = ''; $('nsStat').textContent = '';
+  save(); renderSongs(); loadSong(song);
+};
 
 async function recordPose(existing) {
   if (!landmarker) { $('recSigStat').textContent = 'Start the camera first (Play tab, "Start camera and sound").'; return; }
@@ -583,15 +831,18 @@ function toast(msg, undo) {
 
 /* ---------- routing ---------- */
 function route() {
-  const sig = location.hash === '#signals';
-  $('play').classList.toggle('on', !sig); $('signals').classList.toggle('on', sig);
-  $('nPlay').classList.toggle('on', !sig); $('nSig').classList.toggle('on', sig);
+  const v = ['#signals', '#songs'].includes(location.hash) ? location.hash.slice(1) : 'play', sig = v === 'signals';
+  ['play', 'songs', 'signals'].forEach(x => $(x).classList.toggle('on', x === v));
+  $('nPlay').classList.toggle('on', v === 'play'); $('nSongs').classList.toggle('on', v === 'songs'); $('nSig').classList.toggle('on', sig);
   (sig ? $('slotSig') : $('slotPlay')).appendChild($('stage'));
-  $('hdrInfo').textContent = sig ? 'Teach it your own hand signals and chords.' : 'Hold up a hand signal to play a chord. Sing along.';
-  if (sig) { releaseChord(); renderSignals(); } else if (current) attackChord(current.chord);
+  $('hdrInfo').textContent = {play:'Hold up a hand signal to play a chord. Sing along.', songs:'Pick a song to put its chords on your hands.', signals:'Teach it your own hand signals and chords.'}[v];
+  if (v !== 'play') releaseChord(); else playHands();
+  if (sig) renderSignals();
+  if (v === 'songs') renderSongs();
+  if (vid.srcObject && vid.paused) vid.play().catch(() => {});
 }
 addEventListener('hashchange', route);
-renderAll(); route();
+renderAll(); renderSongs(); route();
 </script>
 </body>
 </html>
