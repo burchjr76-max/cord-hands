@@ -268,6 +268,11 @@ const HOW = {fist:'All fingers curled',1:'Index finger up',2:'Index and middle u
 // [thumb,index,middle,ring,pinky] -> shape
 const PAT = {'00000':'fist','01000':'1','01100':'2','01110':'3','01111':'4','11111':'5','01001':'rock','10001':'shaka',
   '11000':'L','11001':'ily','00001':'pinky','11100':'gun3'};
+// Every shape except the thumbs also has an upside-down version (fingers pointing at the floor) that can be its own signal.
+for (const k of Object.keys(POSES)) if (!k.startsWith('thumb') && k !== 'fist') {
+  POSES[k + '_down'] = 'Upside-down ' + POSES[k].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+  HOW[k + '_down'] = HOW[k] + ', hand pointing down';
+}
 const SONG_SHAPES = ['1','2','3','4','5','thumb','rock','shaka','L','pinky','ily','ok','gun3','thumbdown'];
 const STARTERS = () => [
   ['1',{root:0,type:''}],['2',{root:7,type:''}],['3',{root:9,type:'m'}],['4',{root:5,type:''}],
@@ -409,12 +414,23 @@ const aspect = () => (vid.videoWidth || 4) / (vid.videoHeight || 3);
 function fingers(lm) {
   const a = aspect(), d = (i, j) => Math.hypot((lm[i].x - lm[j].x) * a, lm[i].y - lm[j].y, (lm[i].z - lm[j].z) * a);
   const ext = [[8,6],[12,10],[16,14],[20,18]].map(([t,p]) => d(t,0) > d(p,0) * 1.12);
-  const palm = d(0,9), thumb = d(4,17) > d(2,17) * 1.15 && d(4,5) > palm * 0.45;
-  if (ext[1] && ext[2] && ext[3] && d(4,8) < palm * 0.35) return ['ok'];
+  const palm = d(0,9);
+  // Thumb: out if it points away from the pinky side of the hand (L, hang loose, thumbs up), or if its tip is far from the palm.
+  const v = (i, j) => [(lm[j].x - lm[i].x) * a, lm[j].y - lm[i].y, (lm[j].z - lm[i].z) * a * .5];
+  const unit = w => { const n = Math.hypot(...w) || 1; return w.map(x => x / n); };
+  const across = v(17, 5), outward = unit(v(2, 4)), bend = unit(v(2, 3)), tipDir = unit(v(3, 4));
+  const wide = Math.hypot(...across) > palm * 0.35;           // palm not seen edge-on
+  const ac = unit(across), dot = (p, q) => p[0]*q[0] + p[1]*q[1] + p[2]*q[2];
+  const score = wide ? dot(outward, ac) : 0.4, far = d(4,17) > d(2,17) * 1.15 && d(4,5) > palm * 0.45;
+  const thumb = (wide && score > 0.4 && dot(bend, tipDir) > 0.3 && d(4,2) > palm * 0.35) || far;
+  const sure = thumb ? score > 0.6 : score < 0.1 && !far;      // only guess the other way when the thumb is borderline
+  const down = (lm[9].y - lm[0].y) > palm * 0.55;             // fingers pointing at the floor
+  const withDown = list => down ? list.flatMap(k => k.startsWith('thumb') || k === 'fist' ? [k] : [k + '_down', k]) : list;
+  if (ext[1] && ext[2] && ext[3] && d(4,8) < palm * 0.35) return withDown(['ok']);
   const key = (thumb ? '1' : '0') + ext.map(e => e ? '1' : '0').join('');
-  const alt = (thumb ? '0' : '1') + key.slice(1);          // thumb is the least reliable finger: try it both ways
+  const alt = sure ? null : (thumb ? '0' : '1') + key.slice(1);
   const nm = k => k === '10000' ? (lm[4].y < lm[2].y ? 'thumb' : 'thumbdown') : PAT[k];
-  return [nm(key), nm(alt)].filter(Boolean);
+  return withDown([nm(key), alt && nm(alt)].filter(Boolean));
 }
 function feats(lm, hand) {
   const a = aspect(), w = lm[0], f = hand === 'Left' ? -1 : 1;
@@ -480,7 +496,7 @@ function drawHand(lm, m) {
   ctx.fillStyle = on ? '#fff0d0' : '#fff';
   for (const p of lm) { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, Math.max(3, W / 220), 0, 7); ctx.fill(); }
   const [x, y] = P(lm[0]), fs = Math.max(16, W / 40);
-  const label = on ? m.sig.name + '  →  ' + chordName(m.sig.chord) : '?';
+  const label = on ? m.sig.name + '  →  ' + chordName(m.sig.chord) : m.pose ? POSES[m.pose] + ' (no chord yet)' : '?';
   ctx.font = `700 ${fs}px Inter, sans-serif`; ctx.textAlign = 'center';
   const tw = ctx.measureText(label).width + fs;
   ctx.fillStyle = 'rgba(20,14,60,.85)'; ctx.fillRect(x - tw / 2, y + fs * .6, tw, fs * 1.6);
@@ -665,7 +681,9 @@ $('addShapeChord').appendChild(chordPicker(shapeChord, c => shapeChord = c));
 function renderShapeAdd() {
   const have = new Set(S.signals.filter(s => s.kind === 'builtin').map(s => s.pose));
   const free = Object.keys(POSES).filter(p => !have.has(p));
-  $('addShape').innerHTML = free.length ? free.map(p => `<option value="${p}">${POSES[p]}: ${HOW[p]}</option>`).join('') : '<option value="">All built-in shapes are in use</option>';
+  const opt = p => `<option value="${p}">${POSES[p]}: ${HOW[p]}</option>`;
+  const up = free.filter(p => !p.endsWith('_down')), dn = free.filter(p => p.endsWith('_down'));
+  $('addShape').innerHTML = free.length ? (up.length ? `<optgroup label="Upright">${up.map(opt).join('')}</optgroup>` : '') + (dn.length ? `<optgroup label="Upside down (fingers pointing at the floor)">${dn.map(opt).join('')}</optgroup>` : '') : '<option value="">All built-in shapes are in use</option>';
   $('addShapeBtn').disabled = !free.length;
   const b = $('sigBanner'); b.classList.toggle('hide', !S.song);
   if (S.song) b.textContent = `Song loaded: ${S.song.title}. Changes here only apply while this song is loaded. Unload it on the Play page to get your own signals back.`;
