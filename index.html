@@ -154,7 +154,7 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
     <div id="slotSig"></div>
     <div class="panel" style="margin-top:14px">
       <h2>Record a new signal</h2>
-      <div class="small">Hold your hand pose up to the camera, press Record, and keep it there for two seconds. Turn and move your hand a little while it records so it learns the pose from a few angles.</div>
+      <div class="small">Hold your hand pose up to the camera, press Record, and keep it there for two seconds. Turn and move your hand a little while it records so it learns the pose from a few angles. Chords don't play on this page, so you can make any pose without setting one off. Press Hear it to listen to a chord.</div>
       <div><h3>Name</h3><input type="text" id="newName" placeholder="Peace sign" style="width:100%" maxlength="30"></div>
       <div><h3>Chord it plays</h3><div id="newChord"></div></div>
       <button class="pri" id="recSig">Record pose</button>
@@ -283,9 +283,10 @@ function attackChord(chord) {
   held = notes;
 }
 function releaseChord() { if (inst && held.length) inst.triggerRelease(held, Tone.now()); held = []; }
+const editing = () => location.hash === '#signals';   // no chords play while making signals
 async function previewChord(chord) {
   if (!inst) return;
-  attackChord(chord); setTimeout(() => { if (!current || current.chord !== chord) releaseChord(); else attackChord(current.chord); }, 900);
+  attackChord(chord); setTimeout(() => { if (editing() || !current || current.chord !== chord) releaseChord(); else attackChord(current.chord); }, 900);
 }
 
 /* ---------- camera + hand tracking ---------- */
@@ -373,7 +374,7 @@ function setActive(id) {
   document.querySelectorAll('.chord').forEach(e => { e.textContent = name; e.classList.toggle('idle', !s || !!s.chord.silence); });
   document.querySelectorAll('.sig').forEach(e => e.textContent = s ? s.name : 'No hand signal');
   document.querySelectorAll('[data-sid]').forEach(e => e.classList.toggle('on', e.dataset.sid === id));
-  attackChord(s?.chord);
+  if (editing()) releaseChord(); else attackChord(s?.chord);
   if (recording) chordLog.push(name);
 }
 function status(t, err) { const p = $('status'); if (p.textContent !== t) p.textContent = t; p.classList.toggle('err', !!err); }
@@ -587,7 +588,7 @@ function route() {
   $('nPlay').classList.toggle('on', !sig); $('nSig').classList.toggle('on', sig);
   (sig ? $('slotSig') : $('slotPlay')).appendChild($('stage'));
   $('hdrInfo').textContent = sig ? 'Teach it your own hand signals and chords.' : 'Hold up a hand signal to play a chord. Sing along.';
-  if (sig) renderSignals();
+  if (sig) { releaseChord(); renderSignals(); } else if (current) attackChord(current.chord);
 }
 addEventListener('hashchange', route);
 renderAll(); route();
